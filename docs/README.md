@@ -6,6 +6,7 @@ Complete technical documentation for **Topic 9 — Create and Validate JSON Outp
 
 | Document | Contents |
 |---|---|
+| [COMPLETE-PROJECT-DOCUMENT.md](./COMPLETE-PROJECT-DOCUMENT.md) | **Single comprehensive assessor-ready project document** (planning through implementation, execution, testing, results, reflection, and submission checklist) |
 | [01-codebase-overview.md](./01-codebase-overview.md) | Repository layout, module responsibilities, dependencies, and environment variable reference |
 | [02-system-design.md](./02-system-design.md) | Architecture, sequence & state diagrams, DB ER schema, API contract, guardrails, and deployment design |
 | [03-implementation-guide.md](./03-implementation-guide.md) | Deep walkthrough of Tasks 1–5, providers, repair loop, coercion rules, logging, and SPA serving |
