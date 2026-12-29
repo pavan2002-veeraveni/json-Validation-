@@ -2,9 +2,15 @@ from dataclasses import dataclass
 import os
 
 
+def _default_database_url() -> str:
+    if os.getenv("VERCEL"):
+        return "sqlite:////tmp/topic9.db"
+    return "sqlite:///./topic9_local.db"
+
+
 @dataclass(frozen=True)
 class Settings:
-    database_url: str = os.getenv("DATABASE_URL", "sqlite:///./topic9_local.db")
+    database_url: str = os.getenv("DATABASE_URL") or _default_database_url()
     openai_api_key: str | None = os.getenv("OPENAI_API_KEY")
     openai_model: str = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
     max_attempts: int = int(os.getenv("MAX_ATTEMPTS", "3"))
@@ -21,7 +27,7 @@ class Settings:
 
 def get_settings() -> Settings:
     return Settings(
-        database_url=os.getenv("DATABASE_URL", "sqlite:///./topic9_local.db"),
+        database_url=os.getenv("DATABASE_URL") or _default_database_url(),
         openai_api_key=os.getenv("OPENAI_API_KEY"),
         openai_model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
         max_attempts=int(os.getenv("MAX_ATTEMPTS", "3")),

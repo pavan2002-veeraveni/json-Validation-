@@ -2,6 +2,7 @@
 .git
 .gitignore
 .github
+.vercel
 
 # Environment & secrets
 .env
