@@ -1,0 +1,30 @@
+# Version control & CI
+.git
+.gitignore
+.github
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python caches, virtual environments & local DBs
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+backend/.venv
+backend/venv
+**/*.db
+**/*.sqlite3
+
+# Node dependencies & build artifacts
+frontend/node_modules
+frontend/dist
+
+# Documentation & local scripts
+EVIDENCE.md
+README.md
+run_local.sh
+*.log
+.DS_Store
+Thumbs.db

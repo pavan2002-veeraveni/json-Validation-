@@ -1,0 +1,216 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-cd-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
+  REGISTRY: ghcr.io
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: postgres
+  POSTGRES_DB: topic9_json
+
+jobs:
+  backend-ci:
+    name: Backend Tests, Migrations & Assessment Checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ${{ env.POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ env.POSTGRES_PASSWORD }}
+          POSTGRES_DB: ${{ env.POSTGRES_DB }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d topic9_json"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      DATABASE_URL: postgresql+psycopg://${{ env.POSTGRES_USER }}:${{ env.POSTGRES_PASSWORD }}@localhost:5432/${{ env.POSTGRES_DB }}
+      PYTHONPATH: .
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Secret hygiene scan
+        working-directory: .
+        run: |
+          if grep -rnE "sk-[A-Za-z0-9_-]{12,}" backend/app backend/scripts backend/tests frontend/src; then
+            echo "::error::Potential OpenAI secret literal detected in source code."
+            exit 1
+          fi
+          echo "No credential literals found in source."
+
+      - name: Verify Alembic migrations against PostgreSQL
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+
+      - name: Run pytest suite
+        run: pytest -v tests/test_assessment.py
+
+      - name: Run Tasks 1-5 & guardrails verification script
+        run: python scripts/run_assessment_checks.py
+
+  frontend-ci:
+    name: Frontend Type-Check & Vite Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Type-check (tsc) and build production bundle (vite build)
+        run: npm run build
+
+  docker-ci-cd:
+    name: Build, Smoke Test, Publish & Deploy
+    needs: [backend-ci, frontend-ci]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_NAME: ${{ github.repository }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Normalize OCI image name (lowercase, strip trailing separators)
+        id: image
+        run: |
+          NORMALIZED=$(echo "${IMAGE_NAME}" | tr '[:upper:]' '[:lower:]' | sed 's/[-._]*$//')
+          echo "name=${NORMALIZED}" >> "$GITHUB_OUTPUT"
+          echo "Normalized image name: ${REGISTRY}/${NORMALIZED}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Extract image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ steps.image.outputs.name }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build Docker image for smoke testing
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          load: true
+          push: false
+          tags: topic9-app:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test running container (API + Migrations + SPA)
+        run: |
+          set -euo pipefail
+          docker run -d --name topic9-smoke -p 8000:8000 topic9-app:ci
+          trap 'docker logs topic9-smoke || true; docker rm -f topic9-smoke || true' EXIT
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/health > /tmp/health.json; then
+              break
+            fi
+            sleep 1
+          done
+
+          echo "Health response:"
+          cat /tmp/health.json
+          grep -q '"status":"ok"' /tmp/health.json
+
+          echo "Verifying /api/schema..."
+          curl -fsS http://127.0.0.1:8000/api/schema | grep -q '"strict":true'
+
+          echo "Verifying mock extraction end-to-end..."
+          curl -fsS -X POST http://127.0.0.1:8000/api/extractions \
+            -H "Content-Type: application/json" \
+            -d '{"text":"Checkout 502 error on mobile","mode":"mock","task":"happy"}' \
+            | grep -q '"status":"succeeded"'
+
+          echo "Verifying built frontend SPA served at /..."
+          curl -fsS http://127.0.0.1:8000/ | grep -qi '<!doctype html>'
+
+          echo "All container smoke tests passed."
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push verified image to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+
+      - name: Trigger deployment webhook (if configured)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          DEPLOY_WEBHOOK_URL: ${{ secrets.DEPLOY_WEBHOOK_URL }}
+        run: |
+          if [ -n "$DEPLOY_WEBHOOK_URL" ]; then
+            echo "Triggering deployment webhook..."
+            curl -fsS -X POST "$DEPLOY_WEBHOOK_URL"
+          else
+            echo "DEPLOY_WEBHOOK_URL secret not configured; skipping remote deploy hook."
+          fi
