@@ -10,7 +10,7 @@ Complete technical documentation for **Topic 9 — Create and Validate JSON Outp
 | [02-system-design.md](./02-system-design.md) | Architecture, sequence & state diagrams, DB ER schema, API contract, guardrails, and deployment design |
 | [03-implementation-guide.md](./03-implementation-guide.md) | Deep walkthrough of Tasks 1–5, providers, repair loop, coercion rules, logging, and SPA serving |
 | [04-execution-guide.md](./04-execution-guide.md) | Running via Docker Compose, standalone Docker, local dev, live OpenAI mode, CI/CD, and troubleshooting |
-| [05-testing-strategy.md](./05-testing-strategy.md) | Full automated test matrix (37 `pytest` cases), migration checks, frontend build, Docker smoke tests, and security scans |
+| [05-testing-strategy.md](./05-testing-strategy.md) | Full automated test matrix (38 `pytest` cases), migration checks, frontend build, Docker smoke tests, and security scans |
 | [06-test-results-and-evidence.md](./06-test-results-and-evidence.md) | Real captured test outputs, fuzz benchmark tables, Docker/Compose verification, QA defect fixes, and rubric scorecard |
 
 ## Quick Assessment Mapping

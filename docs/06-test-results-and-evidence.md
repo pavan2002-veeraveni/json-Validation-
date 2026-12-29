@@ -6,7 +6,7 @@ All results below are **real captured outputs** executed on **2026-12-29** in th
 
 - **Command:** `python -m pytest -v tests/test_assessment.py` (`PYTHONPATH=.`)
 - **Environment:** Python `3.13.15`, `pytest 9.2.0`, Windows, isolated per-test SQLite DBs
-- **Result:** **`37 passed in 20.04s`** (0 failed, 0 errors, 0 skipped)
+- **Result:** **`38 passed in 20.50s`** (0 failed, 0 errors, 0 skipped)
 
 Full verbatim output is preserved in [EVIDENCE.md](../EVIDENCE.md).
 
@@ -70,7 +70,31 @@ Full verbatim output is preserved in [EVIDENCE.md](../EVIDENCE.md).
 | **QA-05** | Medium | `backend/app/providers/fake_adapter.py` | `coercion_reject` didn't check repair feedback before fixing `"5"` → `5`. | Verified `"Validation failed:"` and `"severity"` exist in `messages`. |
 | **QA-06** | Medium | `backend/scripts/run_assessment_checks.py` | Omitted trace lines for several guardrails and fuzz fault breakdown. | Printed complete trace lines, quarantine preview, and fault table. |
 
-## 6. Rubric Evaluation Scorecard
+## 6. Cloud CI/CD & Live Production Verification
+
+### GitHub Actions (`CI/CD Pipeline`)
+- **Repository:** https://github.com/pavan2002-veeraveni/json-Validation-
+- **Passing Runs:** `52571048090` (`1a5e8be`: backend `47s`, frontend `12s`, docker/GHCR `1m34s`) and `52572495845` (`490861b`, green)
+- **Published Image:** `ghcr.io/pavan2002-veeraveni/json-validation` (`latest`, `main`, SHA tags)
+
+### Live Vercel Production (`https://json-validation-ten.vercel.app`)
+- **Deployment:** `dpl_Hm4i7Hd8AiaJMgmt3MqkExH32m9e` (`READY`, build `12s`, `0` runtime errors in last 1h)
+- **End-to-End Live Scenario Matrix (13/13 Passed):**
+  - `HAPPY` → `HTTP 200` (`succeeded`, `attempts=1`)
+  - `REPAIR` → `HTTP 200` (`succeeded`, `attempts=3`, `severity=4`)
+  - `COERCION` → `HTTP 200` (`succeeded`, `attempts=2`, `severity=5`)
+  - `EXHAUSTED` → `HTTP 422` (fail-closed)
+  - `TIMEOUT` → `HTTP 504`
+  - `TRANSIENT` → `HTTP 200` (`succeeded`, `hops=3`)
+  - `BUDGET` (5,000 chars) → `HTTP 413`
+  - `BLANK` (`"   "`) → `HTTP 422`
+  - `LIVE_NO_KEY` → `HTTP 503`
+  - `BENCHMARK` (100 samples, `seed=42`) → `HTTP 200` (`49/100 → 96/100`, `735.7 ms`)
+  - `TRACE_EVENTS` (repair run) → `4` events (`budget_accepted`, `validation_failed`, `validation_failed`, `validation_succeeded`)
+  - `QUARANTINE` → `50` records (default limit cap)
+  - `SPA_DEEP_LINK` (`/dashboard/overview`) → `HTTP 200` (`Topic 9` HTML served)
+
+## 7. Rubric Evaluation Scorecard
 
 | Criterion | Weight | Status |
 |---|---|---|

@@ -2,14 +2,14 @@
 
 ## Test Layers
 
-1. **Automated Unit, Contract, API & Guardrail Suite (`backend/tests/test_assessment.py`)** — 37 `pytest` cases using isolated per-test SQLite databases, FastAPI `TestClient`, `FakeProvider`, and mocked OpenAI SDK responses. No live credentials required.
+1. **Automated Unit, Contract, API & Guardrail Suite (`backend/tests/test_assessment.py`)** — 38 `pytest` cases using isolated per-test SQLite databases, FastAPI `TestClient`, `FakeProvider`, and mocked OpenAI SDK responses. No live credentials required.
 2. **CLI Assessment & Guardrail Harness (`backend/scripts/run_assessment_checks.py`)** — end-to-end execution printing Tasks 1–5 outputs, structured trace events, quarantine records, and the 100-input fuzz fault distribution table.
 3. **Database Migration Reversibility** — `alembic upgrade head → downgrade base → upgrade head` (SQLite locally, PostgreSQL 16 in CI) plus startup migration against PostgreSQL 16 in Docker Compose.
 4. **Frontend Build & Type Verification** — `tsc` strict mode + `vite build`.
 5. **Container Build & Live Smoke Test** — multi-stage Docker build verifying non-root `appuser`, PID 1 `uvicorn`, startup migration, `/api/health`, `/api/schema`, mock extraction, coercion repair, blank-input `422`, exhausted quarantine `422`, 100-sample fuzz benchmark, SPA `/`, and path-traversal guard.
 6. **Secret Hygiene Scan** — regex scan confirming zero `sk-[A-Za-z0-9_-]{12,}` literals across `backend/app`, `backend/scripts`, `backend/tests`, and `frontend/src`.
 
-## Automated Test Matrix (37 `pytest` Cases)
+## Automated Test Matrix (38 `pytest` Cases)
 
 ### Task 1 — Schema First (4 tests)
 | Test Case | Type | Assertion |
@@ -53,7 +53,7 @@
 | `test_task5_fuzz_benchmark_reproducible_same_seed` | Determinism | Same seed yields identical corpus and counts; different seeds yield distinct corpora. |
 | `test_task5_fuzz_benchmark_api_success_and_invalid_count` | API | `sample_count=100` returns `200`; `sample_count=50` returns `422`. |
 
-### Guardrails & Health (9 tests)
+### Guardrails, Health & Config (10 tests)
 | Test Case | Guardrail | Assertion |
 |---|---|---|
 | `test_guardrail_step_limit_enforced_by_max_hops` | Step limit | `max_hops=2` caps `max_attempts=5`, emits `step_limit_reached`, quarantines. |
@@ -65,6 +65,7 @@
 | `test_guardrail_blank_input_rejected` | Input validation | Whitespace-only `"    "` returns HTTP `422`. |
 | `test_guardrail_secret_redaction_in_db_and_logs` | Secret hygiene | Redacts `sk-...`, `Bearer ...`, `api_key=...` across `Run`, `Attempt`, `QuarantineRecord`, and `TraceEvent`. |
 | `test_api_health_endpoint` | Observability | `GET /api/health` returns `200`, `status="ok"`, `database="connected"`, and runtime limits. |
+| `test_config_vercel_database_url_fallback` | Deployment config | Verifies local default, `VERCEL=1` `/tmp/topic9.db` fallback, and explicit `DATABASE_URL` precedence. |
 
 ## Out-of-Scope / Environmental Notes
 - **Live OpenAI API execution** is not executed in offline CI/local environments without `OPENAI_API_KEY`. The SDK contract is verified via mocked unit tests.

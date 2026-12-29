@@ -40,7 +40,8 @@ topic9-json-assessment/
 │   ├── scripts/
 │   │   └── run_assessment_checks.py  # CLI script exercising Tasks 1–5 & all guardrails
 │   ├── tests/
-│   │   └── test_assessment.py        # 37 automated pytest unit/API/guardrail tests
+│   │   └── test_assessment.py        # 38 automated pytest unit/API/guardrail tests
+│   ├── .python-version               # Pinned Python 3.12 for Vercel builds
 │   └── requirements.txt              # Python dependency specifications
 ├── frontend/
 │   ├── src/
@@ -63,7 +64,8 @@ topic9-json-assessment/
 ├── docker-compose.yml                # PostgreSQL 16 + full-stack app service definitions
 ├── EVIDENCE.md                       # Captured terminal outputs proving Tasks 1–5 & guardrails
 ├── README.md                         # Project overview & quick start
-└── run_local.sh                      # Bash helper for local dev (Postgres + Alembic + API + Vite)
+├── run_local.sh                      # Bash helper for local dev (Postgres + Alembic + API + Vite)
+└── vercel.json                       # Vercel Services config (Vite SPA + FastAPI backend)
 ```
 
 ## Module Responsibilities
@@ -103,7 +105,8 @@ topic9-json-assessment/
 
 | Variable | Default (`config.py` / `Dockerfile` / Compose) | Purpose |
 |---|---|---|
-| `DATABASE_URL` | `sqlite:///./topic9_local.db` (`config.py`) / `sqlite:////app/data/topic9.db` (`Dockerfile`) / PostgreSQL (`compose`) | SQLAlchemy database connection string |
+| `DATABASE_URL` | `sqlite:///./topic9_local.db` (local) / `sqlite:////tmp/topic9.db` (Vercel) / `sqlite:////app/data/topic9.db` (Docker) / PostgreSQL (Compose) | SQLAlchemy database connection string |
+| `VERCEL` | auto-set on Vercel | Triggers read-only-safe `/tmp/topic9.db` fallback when `DATABASE_URL` is unset |
 | `OPENAI_API_KEY` | unset | Required **only** for `mode="live"`; placeholder value rejected |
 | `OPENAI_MODEL` | `gpt-4o-mini` | Model passed to OpenAI Chat Completions API |
 | `MAX_ATTEMPTS` | `3` | Maximum schema-validation repair attempts |

@@ -114,7 +114,7 @@ No API keys are required (uses isolated SQLite + `FakeProvider`).
 cd backend
 $env:PYTHONPATH = "."
 
-# Automated pytest suite (37 tests)
+# Automated pytest suite (38 tests)
 .\.venv\Scripts\python.exe -m pytest -v tests/test_assessment.py
 
 # CLI verification script (Tasks 1–5 + all guardrail traces + fault distribution)
@@ -130,6 +130,17 @@ Triggered automatically on `push` to `main`, `pull_request` to `main`, and manua
 1. **`backend-ci`**: starts `postgres:16-alpine` service container, installs `backend/requirements.txt`, runs secret-hygiene scan (`sk-...`), verifies `alembic upgrade head → downgrade base → upgrade head`, runs `pytest`, and runs `scripts/run_assessment_checks.py`.
 2. **`frontend-ci`**: runs `npm ci` and `npm run build` (`tsc && vite build`).
 3. **`docker-ci-cd`**: depends on both CI jobs; builds `Dockerfile` with Buildx + GHA layer cache, runs a live container smoke test (`/api/health`, `/api/schema`, mock `POST /api/extractions`, SPA `/`), publishes to `ghcr.io/<owner>/<repo>` on pushes to `main`, and triggers `DEPLOY_WEBHOOK_URL` if configured as a repository secret.
+
+---
+
+## Option 5 — Live Production Deployment on Vercel
+
+The repository is linked to Vercel using **Vercel Services** (`vercel.json`, Beta on all plans) combining the Vite React SPA (`frontend/`) and FastAPI Python `3.12` API (`backend/app.main:app`). Every push to `main` triggers an automatic production deploy.
+
+- **Production URL:** https://json-validation-ten.vercel.app
+- **Project Name:** `json-validation`
+- **Database Behavior:** When `DATABASE_URL` is unset on Vercel, `backend/app/core/config.py` safely falls back to ephemeral `sqlite:////tmp/topic9.db`. Set `DATABASE_URL` (e.g., Neon Postgres from the Vercel Marketplace) for durable cross-instance persistence.
+- **Live OpenAI Mode:** Set `OPENAI_API_KEY` in Vercel Project Settings → Environment Variables and redeploy.
 
 ---
 

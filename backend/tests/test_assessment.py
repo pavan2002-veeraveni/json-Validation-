@@ -483,3 +483,17 @@ def test_api_health_endpoint(client):
     assert body["database"] == "connected"
     assert body["limits"]["max_attempts"] >= 1
     assert body["limits"]["max_hops"] >= 1
+
+
+def test_config_vercel_database_url_fallback(monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("VERCEL", raising=False)
+    assert get_settings().database_url == "sqlite:///./topic9_local.db"
+
+    monkeypatch.setenv("VERCEL", "1")
+    assert get_settings().database_url == "sqlite:////tmp/topic9.db"
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:p@localhost:5432/db")
+    assert get_settings().database_url == "postgresql+psycopg://u:p@localhost:5432/db"
